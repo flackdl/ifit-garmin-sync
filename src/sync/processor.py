@@ -7,7 +7,7 @@ from datetime import datetime
 from django.db import IntegrityError
 from django.utils.dateparse import parse_datetime
 from garmin_uploader.user import User
-from garmin_uploader.workflow import Activity
+from garmin_uploader.workflow import Workout as GarminWorkout
 from lxml import html, etree
 from django.core.cache import cache
 from django.conf import settings
@@ -83,8 +83,13 @@ class SyncProcessor:
             notes = tree.xpath('//ns:Activity/ns:Notes/text()', namespaces=namespaces)
             date = tree.xpath('//ns:Activity/ns:Id/text()', namespaces=namespaces)
             title = notes[0] if notes else 'Unknown Upload: {}'.format(datetime.now().isoformat())
-            activity = Activity(path=workout['path'], name=title)
-            activity.upload(user)
+            calories = tree.xpath('//ns:Activity//*[local-name()="Calories"]/text()')
+            calories_value = sum(int(float(item)) for item in calories)
+            garmin_workout = GarminWorkout(path=workout['path'], name=title)
+            garmin_workout.duration_calories = calories_value
+            if hasattr(garmin_workout, 'calories'):
+                garmin_workout.calories = calories_value
+            garmin_workout.upload(user)
             titles.append(title)
             try:
                 Workout.objects.create(
